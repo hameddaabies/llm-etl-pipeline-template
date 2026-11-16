@@ -21,10 +21,17 @@ class BudgetExhausted(RuntimeError):
 # USD per 1M tokens. Approximate — update to match your account pricing.
 PRICE_PER_1M_TOKENS: dict[str, tuple[float, float]] = {
     # model: (input, output)
-    # OpenAI
+    # OpenAI — standard-tier list prices, checked against
+    # developers.openai.com/api/docs/pricing on 2026-11-16. Models whose rate
+    # depends on context length (gpt-5.4 / gpt-5.5) are left out: a single
+    # (input, output) pair would under-price long-context calls.
     "gpt-4o-mini": (0.15, 0.60),
     "gpt-4o": (2.50, 10.00),
     "gpt-4.1-mini": (0.40, 1.60),
+    "gpt-4.1": (2.00, 8.00),
+    "gpt-5-nano": (0.05, 0.40),
+    "gpt-5-mini": (0.25, 2.00),
+    "gpt-5": (1.25, 10.00),
     # Anthropic
     "claude-3-5-haiku": (0.80, 4.00),
     "claude-3-5-sonnet": (3.00, 15.00),

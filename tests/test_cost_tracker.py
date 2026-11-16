@@ -22,6 +22,23 @@ def test_unknown_model_costs_zero():
     assert delta == 0.0
 
 
+@pytest.mark.parametrize(
+    ("model", "expected_usd"),
+    [
+        # 1M input + 1M output tokens == input rate + output rate.
+        ("gpt-4.1", 10.00),
+        ("gpt-5", 11.25),
+        ("gpt-5-mini", 2.25),
+        ("gpt-5-nano", 0.45),
+    ],
+)
+def test_gpt5_and_gpt41_rows_are_priced(model, expected_usd):
+    # Without a row these resolve to $0 and silently bypass the budget cap.
+    t = CostTracker(max_usd=100.0)
+    cost = t.estimate(input_tokens=1_000_000, output_tokens=1_000_000, model=model)
+    assert cost == pytest.approx(expected_usd)
+
+
 def test_zero_budget_raises_on_any_priced_call():
     t = CostTracker(max_usd=0.0)
     with pytest.raises(BudgetExhausted):
