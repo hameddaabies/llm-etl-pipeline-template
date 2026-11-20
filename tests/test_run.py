@@ -1,6 +1,7 @@
 """Tests for the end-to-end orchestrator."""
 from __future__ import annotations
 
+import json
 import sqlite3
 
 from pipeline import run as run_mod
@@ -53,3 +54,15 @@ def test_budget_exhausted_still_halts_the_run(monkeypatch, tmp_path):
     _patch_pipeline(monkeypatch, tmp_path, transformer)
     assert run_mod.main() == 0
     assert _loaded_ids(tmp_path) == {"p1"}
+
+
+def test_jsonl_loader_selected_from_config(monkeypatch, tmp_path):
+    # PIPELINE_LOADER=jsonl routes rows to the JSONL file and never creates
+    # the sqlite database.
+    _patch_pipeline(monkeypatch, tmp_path, _FakeTransformer(fail_ids=set()))
+    monkeypatch.setenv("PIPELINE_LOADER", "jsonl")
+    monkeypatch.setenv("PIPELINE_JSONL_PATH", str(tmp_path / "out.jsonl"))
+    assert run_mod.main() == 0
+    lines = (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(ln)["id"] for ln in lines] == ["p1", "p2", "p3"]
+    assert not (tmp_path / "out.db").exists()

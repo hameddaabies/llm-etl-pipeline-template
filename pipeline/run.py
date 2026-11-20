@@ -14,10 +14,17 @@ from dotenv import load_dotenv
 from .config import PipelineConfig
 from .cost_tracker import BudgetExhausted, CostTracker
 from .extract import extract_from_fixture
-from .load import SqliteLoader
+from .load import JsonlLoader, SqliteLoader
 from .transform import Transformer
 
 LOG = logging.getLogger("pipeline")
+
+
+def make_loader(cfg: PipelineConfig) -> SqliteLoader | JsonlLoader:
+    """Build the loader selected by ``PIPELINE_LOADER`` (``sqlite`` or ``jsonl``)."""
+    if cfg.loader == "jsonl":
+        return JsonlLoader(cfg.jsonl_path)
+    return SqliteLoader(cfg.db_path)
 
 
 def main() -> int:
@@ -34,7 +41,7 @@ def main() -> int:
     transformer = Transformer(model=cfg.openai_model, cost_tracker=tracker)
     processed = 0
     failed = 0
-    with SqliteLoader(cfg.db_path) as loader:
+    with make_loader(cfg) as loader:
         for raw in extract_from_fixture(fixture):
             try:
                 enriched = transformer.enrich_one(raw)

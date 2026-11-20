@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from pipeline.config import PipelineConfig
 
@@ -31,3 +32,16 @@ def test_max_usd_coerced_to_float(monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = PipelineConfig()
     assert isinstance(cfg.max_usd, float)
     assert cfg.max_usd == pytest.approx(0.50)
+
+
+def test_loader_defaults_to_sqlite() -> None:
+    cfg = PipelineConfig()
+    assert cfg.loader == "sqlite"
+    assert cfg.jsonl_path == "pipeline.jsonl"
+
+
+def test_unknown_loader_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A typo in PIPELINE_LOADER fails at settings load, not mid-run."""
+    monkeypatch.setenv("PIPELINE_LOADER", "parquet")
+    with pytest.raises(ValidationError):
+        PipelineConfig()
