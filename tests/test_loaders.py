@@ -1,4 +1,4 @@
-"""Tests for SqliteLoader and JsonlLoader."""
+"""Tests for SqliteLoader, JsonlLoader and ParquetLoader."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.load import JsonlLoader, SqliteLoader
+from pipeline.load import JsonlLoader, ParquetLoader, SqliteLoader
 from pipeline.models import ProductEnriched
 
 
@@ -126,3 +126,38 @@ def test_jsonl_overwrite_mode(tmp_path: Path) -> None:
     lines = path.read_text(encoding="utf-8").strip().splitlines()
     assert len(lines) == 1
     assert json.loads(lines[0])["id"] == "p2"
+
+
+# ── ParquetLoader ─────────────────────────────────────────────────────────────
+
+
+def test_parquet_roundtrip_preserves_types(tmp_path: Path) -> None:
+    """Tags stay a list and a missing price stays null, not "" or NaN."""
+    import pyarrow.parquet as pq
+
+    path = tmp_path / "out.parquet"
+    with ParquetLoader(path) as loader:
+        loader.upsert(_row(1))
+        loader.upsert(_row(2).model_copy(update={"price_usd": None}))
+
+    rows = pq.read_table(path).to_pylist()
+    assert [r["id"] for r in rows] == ["p1", "p2"]
+    assert rows[0]["tags"] == ["wireless", "compact"]
+    assert rows[1]["price_usd"] is None
+
+
+def test_parquet_upsert_is_idempotent_across_sessions(tmp_path: Path) -> None:
+    """A re-run replaces rows by id instead of duplicating them."""
+    import pyarrow.parquet as pq
+
+    path = tmp_path / "out.parquet"
+    with ParquetLoader(path) as loader:
+        loader.upsert(_row(1))
+        loader.upsert(_row(2))
+    with ParquetLoader(path) as loader:
+        loader.upsert(_row(1).model_copy(update={"brand": "NewBrand"}))
+
+    rows = {r["id"]: r for r in pq.read_table(path).to_pylist()}
+    assert set(rows) == {"p1", "p2"}
+    assert rows["p1"]["brand"] == "NewBrand"
+    assert not (tmp_path / "out.parquet.tmp").exists()

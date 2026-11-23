@@ -1,12 +1,13 @@
 """Load step — write enriched rows to a target store.
 
-The template ships with two loaders:
+The template ships with three loaders:
 - ``SqliteLoader`` — embedded SQL, good for local runs and testing.
 - ``JsonlLoader`` — newline-delimited JSON, zero dependencies; useful for
   dry-run inspection, piping to jq, or staging files for BigQuery / S3.
+- ``ParquetLoader`` — typed columnar file for DuckDB, pandas or a lakehouse.
 
-Implement the three-method ``Loader`` protocol to add MySQL, Postgres, or
-Parquet without touching the orchestrator. Both shipped loaders are also
+Implement the three-method ``Loader`` protocol to add MySQL or Postgres
+without touching the orchestrator. All shipped loaders are also
 context managers — ``with SqliteLoader(path) as loader: ...`` opens on entry
 and closes on exit even if the load body raises.
 """
@@ -132,3 +133,53 @@ class JsonlLoader(_ManagedLoader):
         if self._fh is not None:
             self._fh.close()
             self._fh = None
+
+
+class ParquetLoader(_ManagedLoader):
+    """Write enriched products to a single Parquet file, keyed by ``id``.
+
+    Parquet files cannot be appended in place, so rows are buffered in memory
+    and written once on ``close()``. ``open()`` reads any existing file into
+    the buffer first, so a re-run upserts by ``id`` (last write wins) exactly
+    like ``SqliteLoader`` instead of duplicating rows. The file is written to
+    a temporary sibling and renamed over the target, so a crash mid-write
+    never leaves a truncated file. ``pyarrow`` is imported lazily so the
+    other loaders do not pay for it.
+    """
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._rows: dict[str, dict] | None = None
+
+    def open(self) -> None:
+        import pyarrow.parquet as pq
+
+        self._rows = {}
+        if self.path.exists():
+            for rec in pq.read_table(self.path).to_pylist():
+                self._rows[rec["id"]] = rec
+
+    def upsert(self, row: ProductEnriched) -> None:
+        """Buffer one row, replacing any earlier row with the same ``id``."""
+        assert self._rows is not None, "call open() first"
+        self._rows[row.id] = row.model_dump()
+
+    def close(self) -> None:
+        if self._rows is None:
+            return
+        import pyarrow as pa
+        import pyarrow.parquet as pq
+
+        schema = pa.schema([
+            ("id", pa.string()),
+            ("name", pa.string()),
+            ("brand", pa.string()),
+            ("category", pa.string()),
+            ("tags", pa.list_(pa.string())),
+            ("price_usd", pa.float64()),
+        ])
+        table = pa.Table.from_pylist(list(self._rows.values()), schema=schema)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        pq.write_table(table, tmp)
+        tmp.replace(self.path)
+        self._rows = None
