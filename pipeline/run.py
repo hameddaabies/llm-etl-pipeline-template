@@ -38,6 +38,15 @@ def main() -> int:
     fixture = Path(__file__).resolve().parent.parent / "fixtures" / "products.json"
 
     tracker = CostTracker(max_usd=cfg.max_usd)
+    if not tracker.is_priced(cfg.openai_model):
+        # An unpriced model books every call at $0, so the cap would never
+        # trip and the run would spend without limit. Refuse before any call.
+        LOG.error(
+            "no price for OPENAI_MODEL=%s — add it to PRICE_PER_1M_TOKENS so "
+            "the PIPELINE_MAX_USD budget cap can be enforced",
+            cfg.openai_model,
+        )
+        return 2
     transformer = Transformer(model=cfg.openai_model, cost_tracker=tracker)
     processed = 0
     failed = 0

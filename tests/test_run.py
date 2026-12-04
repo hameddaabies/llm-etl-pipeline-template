@@ -66,3 +66,16 @@ def test_jsonl_loader_selected_from_config(monkeypatch, tmp_path):
     lines = (tmp_path / "out.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(ln)["id"] for ln in lines] == ["p1", "p2", "p3"]
     assert not (tmp_path / "out.db").exists()
+
+
+def test_unpriced_model_refuses_to_start(monkeypatch, tmp_path):
+    # An unpriced model is billed at $0, which would disable the budget cap.
+    # main() must exit non-zero before building the client or loading a row.
+    def _no_transformer(**_):
+        raise AssertionError("Transformer must not be built for an unpriced model")
+
+    _patch_pipeline(monkeypatch, tmp_path, _FakeTransformer(fail_ids=set()))
+    monkeypatch.setattr(run_mod, "Transformer", _no_transformer)
+    monkeypatch.setenv("OPENAI_MODEL", "some-unlisted-model")
+    assert run_mod.main() == 2
+    assert not (tmp_path / "out.db").exists()

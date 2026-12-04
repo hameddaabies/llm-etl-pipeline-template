@@ -96,6 +96,13 @@ def test_register_model_price_for_unknown_model():
     assert delta == pytest.approx(0.30)
 
 
+def test_is_priced_covers_builtin_and_registered_models():
+    t = CostTracker(max_usd=1.00)
+    assert t.is_priced("gpt-4o-mini")
+    assert not t.is_priced("some-new-model")
+    t.register_model_price("some-new-model", input_usd_per_1m=1.0, output_usd_per_1m=2.0)
+    assert t.is_priced("some-new-model")
+
 def test_register_model_price_overrides_builtin():
     t = CostTracker(max_usd=10.00)
     t.register_model_price("gpt-4o-mini", input_usd_per_1m=1.00, output_usd_per_1m=2.00)

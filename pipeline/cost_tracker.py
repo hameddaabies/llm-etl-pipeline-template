@@ -87,6 +87,16 @@ class CostTracker:
             model, PRICE_PER_1M_TOKENS.get(model, (0.0, 0.0))
         )
 
+    def is_priced(self, model: str) -> bool:
+        """Whether ``model`` has a built-in or registered price.
+
+        Unpriced models are billed at $0, so spend never reaches ``max_usd``
+        and the budget cap is silently disabled. Callers should check this
+        before a run and refuse to start (or register a price) when it is
+        ``False``.
+        """
+        return model in self._custom_prices or model in PRICE_PER_1M_TOKENS
+
     @property
     def remaining_usd(self) -> float:
         """USD budget left before the cap, clamped at zero once exhausted."""
