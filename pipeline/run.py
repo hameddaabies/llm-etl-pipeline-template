@@ -14,16 +14,22 @@ from dotenv import load_dotenv
 from .config import PipelineConfig
 from .cost_tracker import BudgetExhausted, CostTracker
 from .extract import extract_from_fixture
-from .load import JsonlLoader, SqliteLoader
+from .load import JsonlLoader, ParquetLoader, SqliteLoader
 from .transform import Transformer
 
 LOG = logging.getLogger("pipeline")
 
 
-def make_loader(cfg: PipelineConfig) -> SqliteLoader | JsonlLoader:
-    """Build the loader selected by ``PIPELINE_LOADER`` (``sqlite`` or ``jsonl``)."""
+def make_loader(cfg: PipelineConfig) -> SqliteLoader | JsonlLoader | ParquetLoader:
+    """Build the loader selected by ``PIPELINE_LOADER``.
+
+    ``sqlite`` (default), ``jsonl`` or ``parquet``; each writes to the path in
+    its own ``PIPELINE_*_PATH`` setting.
+    """
     if cfg.loader == "jsonl":
         return JsonlLoader(cfg.jsonl_path)
+    if cfg.loader == "parquet":
+        return ParquetLoader(cfg.parquet_path)
     return SqliteLoader(cfg.db_path)
 
 

@@ -68,6 +68,20 @@ def test_jsonl_loader_selected_from_config(monkeypatch, tmp_path):
     assert not (tmp_path / "out.db").exists()
 
 
+def test_parquet_loader_selected_from_config(monkeypatch, tmp_path):
+    # PIPELINE_LOADER=parquet writes one Parquet file at PIPELINE_PARQUET_PATH
+    # and never creates the sqlite database.
+    import pyarrow.parquet as pq
+
+    _patch_pipeline(monkeypatch, tmp_path, _FakeTransformer(fail_ids=set()))
+    monkeypatch.setenv("PIPELINE_LOADER", "parquet")
+    monkeypatch.setenv("PIPELINE_PARQUET_PATH", str(tmp_path / "out.parquet"))
+    assert run_mod.main() == 0
+    table = pq.read_table(tmp_path / "out.parquet")
+    assert table.column("id").to_pylist() == ["p1", "p2", "p3"]
+    assert not (tmp_path / "out.db").exists()
+
+
 def test_unpriced_model_refuses_to_start(monkeypatch, tmp_path):
     # An unpriced model is billed at $0, which would disable the budget cap.
     # main() must exit non-zero before building the client or loading a row.

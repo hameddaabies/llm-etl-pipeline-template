@@ -53,7 +53,7 @@ sqlite3 pipeline.db "SELECT id, name, brand, category FROM products LIMIT 5"
 
 ### Swap the loader
 
-`load.SqliteLoader` and `load.JsonlLoader` implement a simple three-method `Loader` protocol (`open`, `upsert`, `close`); pick one at runtime with `PIPELINE_LOADER=sqlite|jsonl`. To add `MysqlLoader`, `PostgresLoader`, or `S3ParquetLoader`, implement the same protocol and register it in `run.make_loader`.
+`load.SqliteLoader`, `load.JsonlLoader` and `load.ParquetLoader` implement a simple three-method `Loader` protocol (`open`, `upsert`, `close`); pick one at runtime with `PIPELINE_LOADER=sqlite|jsonl|parquet`. To add `MysqlLoader`, `PostgresLoader`, or `S3ParquetLoader`, implement the same protocol and register it in `run.make_loader`.
 
 ## Project layout
 

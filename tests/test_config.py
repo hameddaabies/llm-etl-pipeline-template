@@ -38,10 +38,11 @@ def test_loader_defaults_to_sqlite() -> None:
     cfg = PipelineConfig()
     assert cfg.loader == "sqlite"
     assert cfg.jsonl_path == "pipeline.jsonl"
+    assert cfg.parquet_path == "pipeline.parquet"
 
 
 def test_unknown_loader_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     """A typo in PIPELINE_LOADER fails at settings load, not mid-run."""
-    monkeypatch.setenv("PIPELINE_LOADER", "parquet")
+    monkeypatch.setenv("PIPELINE_LOADER", "csv")
     with pytest.raises(ValidationError):
         PipelineConfig()

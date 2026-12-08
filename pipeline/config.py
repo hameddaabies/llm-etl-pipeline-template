@@ -30,7 +30,10 @@ class PipelineConfig(BaseSettings):
     db_path: str = Field("pipeline.db", alias="PIPELINE_DB_PATH")
     max_usd: float = Field(1.00, alias="PIPELINE_MAX_USD")
     openai_model: str = Field("gpt-4o-mini", alias="OPENAI_MODEL")
-    loader: Literal["sqlite", "jsonl"] = Field("sqlite", alias="PIPELINE_LOADER")
+    loader: Literal["sqlite", "jsonl", "parquet"] = Field(
+        "sqlite", alias="PIPELINE_LOADER"
+    )
     jsonl_path: str = Field("pipeline.jsonl", alias="PIPELINE_JSONL_PATH")
+    parquet_path: str = Field("pipeline.parquet", alias="PIPELINE_PARQUET_PATH")
 
     model_config = {"populate_by_name": True}
